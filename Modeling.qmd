@@ -9,6 +9,8 @@ date: 12/4/2026
 
 Hello! This project uses data from "NFL Play by Play 2009-2016" dataset on Kaggle (https://www.kaggle.com/datasets/maxhorowitz/nflplaybyplay2009to2016/data), created by a group of Carnegie Mellon University researchers by scraping the NFL's official API - It includes far more data than I explore here. *The actual dataset features data from 2009-2018, despite its name.*
 
+For this project, I want to create a model to predict the probability of achieving a first down, based on a variety of factors: quarter, down, yards to go, play type, and formation (shotgun or not shotgun). This dataset doesn't have a binary "first down achieved" column, but using the existing columns it is possible to create one. For the purposes of this project, if the team with possession scores a touchdown, that will be counted as a successful first down (even if they didn't technically go ten yards). From here on, these successes, regardless of first down or touchdown, will be referred to as 'first downs'.
+
 ## Data prep
 
 ```{r}
@@ -32,6 +34,8 @@ remove(df)
 ```
 
 Now, I will filter the data to only the plays I want for the model: passing and running plays. I'll also select our columns of interest, rather than all **256** columns. I'm also going to drop the 300 plays in overtime for simplicity (these are listed with a `qtr` value of 5.)
+
+In addition, when the next first down would be a touchdown (i.e. \<10 yards from the endzone), touchdowns here are not coded as first downs, so I have to combine passing and rushing first downs and touchdowns here.
 
 ```{r}
 plays <- all_plays |>
@@ -146,7 +150,7 @@ cat("=== Best Random Forest ===\n")
 rand_forest_best
 ```
 
-I now have my best models from each group chosen! Time to compare and select a single model to use.
+These models aren't great at predicting, but they *are* slightly better than just predicting the average every time. I now have my best models from each group chosen! Time to compare and select a single model to use.
 
 ```{r}
 class_tree_final <- class_tree_final_wkf |>
@@ -164,9 +168,9 @@ bind_rows(
 
 ```
 
-These models are very similar in result! I think in the end I am going to choose the classification tree - Its metrics are worse by a tiny margin, but it's much lower complexity and cost, as well as its simpler interpretability are why I'm choosing it.
+These models are very similar in result! I think in the end I am going to choose the classification tree - Its metrics are worse by a tiny margin, but its much lower complexity and cost, as well as its greater interpretability are why I'm choosing it.
 
-Time to fit it to the entire dataset.
+Time to fit it to the entire data set.
 
 ```{r}
 class_tree_full <- class_tree_final_wkf |>

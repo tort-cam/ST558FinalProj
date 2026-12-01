@@ -158,6 +158,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="intro" class="level2">
 <h2 class="anchored" data-anchor-id="intro">Intro</h2>
 <p>Hello! This project uses data from “NFL Play by Play 2009-2016” dataset on Kaggle (https://www.kaggle.com/datasets/maxhorowitz/nflplaybyplay2009to2016/data), created by a group of Carnegie Mellon University researchers by scraping the NFL’s official API - It includes far more data than I explore here. <em>The actual dataset features data from 2009-2018, despite its name.</em></p>
+<p>For this project, I want to create a model to predict the probability of achieving a first down, based on a variety of factors: quarter, down, yards to go, play type, and formation (shotgun or not shotgun). This dataset doesn’t have a binary “first down achieved” column, but using the existing columns it is possible to create one. For the purposes of this project, if the team with possession scores a touchdown, that will be counted as a successful first down (even if they didn’t technically go ten yards). From here on, these successes, regardless of first down or touchdown, will be referred to as ‘first downs’.</p>
 </section>
 <section id="data-prep" class="level2">
 <h2 class="anchored" data-anchor-id="data-prep">Data prep</h2>
@@ -176,6 +177,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">remove</span>(df)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Now, I will filter the data to only the plays I want for the model: passing and running plays. I’ll also select our columns of interest, rather than all <strong>256</strong> columns. I’m also going to drop the 300 plays in overtime for simplicity (these are listed with a <code>qtr</code> value of 5.)</p>
+<p>In addition, when the next first down would be a touchdown (i.e.&nbsp;&lt;10 yards from the endzone), touchdowns here are not coded as first downs, so I have to combine passing and rushing first downs and touchdowns here.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>plays <span class="ot">&lt;-</span> all_plays <span class="sc">|&gt;</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(qtr <span class="sc">&lt;</span> <span class="dv">5</span>, play_type <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"pass"</span>, <span class="st">"run"</span>))<span class="sc">|&gt;</span></span>
@@ -199,7 +201,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="callout-body-container">
 <p>Classification trees are used for modeling with categorical outcomes. This is perfect for this project, where I have a binary “first down” or “not first down” outcome. These models excel in their simple interpretation. This model will take in our 6 predictors, and create a sequence of ‘rules’ that will do the decision making and prediction, in an inverted “tree” diagram. These “trees” are comprised of “leaves”, or individual decision nodes. I tend to imagine these models as a sorting track, where if you are, for example, six yards away, you would go down one path, and if you were one yard away, you would go down another.</p>
-<p>This is a visual representation of a classification tree for this project. Data would “enter” the model from the top, and based on a data point’s characteristics it would be sorted to its proper final prediction.</p>
+<p>This is a visual representation of a classification tree for this project. Data would “enter” the model from the top, and based on a data point’s characteristics it would be sorted to its proper final prediction. <em>This figure is not based on any real modeling or probabilities</em></p>
 <p><img src="Tree_diagram.png" class="img-fluid" width="700"></p>
 </div>
 </div>
@@ -349,7 +351,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Time to fit it to the entire dataset.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>class_tree_full <span class="ot">&lt;-</span> class_tree_final_wkf <span class="sc">|&gt;</span></span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fit</span>(<span class="at">data =</span> plays)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fit</span>(<span class="at">data =</span> plays)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(class_tree_full, <span class="st">"class_tree_full.rds"</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">lapply</span>(plays[<span class="fu">c</span>(<span class="st">"qtr"</span>, <span class="st">"down"</span>, <span class="st">"play_type"</span>, <span class="st">"shotgun"</span>)], levels),</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>  <span class="st">"factor_levels.rds"</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 
 
