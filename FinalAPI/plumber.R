@@ -127,7 +127,7 @@ function(qtr = defaults$qtr,
 #* @get /info
 function(){
   paste0("API made by Cameron Mullaney\n",
-         "Github Pages Site URL:\n https://tort-cam.github.io/ST558FinalProj/test.html"
+         "Github Pages Site URL:\n https://tort-cam.github.io/ST558FinalProj/Modeling.html"
     )
 }
 
