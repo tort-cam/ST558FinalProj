@@ -166,7 +166,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidymodels)</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(RKaggle)</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(patchwork)</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tree)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tree)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(rpart.plot)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Here I am pulling the data from Kaggle using the <code>get_dataset()</code> function from <code>RKaggle</code>, and keeping only the 2009-2018 dataset.</p>
 <div class="cell">
@@ -191,6 +192,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="classification-tree" class="level2">
 <h2 class="anchored" data-anchor-id="classification-tree">Classification Tree</h2>
+<div class="callout callout-style-simple callout-note no-icon">
+<div class="callout-body d-flex">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-body-container">
+<p>Classification trees are used for modeling with categorical outcomes. This is perfect for this project, where I have a binary “first down” or “not first down” outcome. These models excel in their simple interpretation. This model will take in our 6 predictors, and create a sequence of ‘rules’ that will do the decision making and prediction, in an inverted “tree” diagram. These “trees” are comprised of “leaves”, or individual decision nodes. I tend to imagine these models as a sorting track, where if you are, for example, six yards away, you would go down one path, and if you were one yard away, you would go down another.</p>
+<p>This is a visual representation of a classification tree for this project. Data would “enter” the model from the top, and based on a data point’s characteristics it would be sorted to its proper final prediction.</p>
+<p><img src="Tree_diagram.png" class="img-fluid" width="700"></p>
+</div>
+</div>
+</div>
 <p>Okay! Time to start the modeling process. First, splitting the data, and creating the folds</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">17</span>)</span>
@@ -221,10 +234,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>class_tree_best <span class="ot">&lt;-</span> <span class="fu">select_best</span>(class_tree_fits, <span class="at">metric =</span> <span class="st">"brier_class"</span>)</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"=== Best Classification Tree Parameters ===</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>class_tree_best</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>best_params <span class="ot">&lt;-</span> <span class="fu">select_by_one_std_err</span>(class_tree_fits, <span class="at">metric =</span> <span class="st">"brier_class"</span>, tree_depth)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>class_tree_final_wkf <span class="ot">&lt;-</span> class_tree_wkf <span class="sc">|&gt;</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">finalize_workflow</span>(best_params)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"=== Best Classification Tree ===</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>class_tree_best</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>=== Best Classification Tree Parameters ===
+<pre><code>=== Best Classification Tree ===
 # A tibble: 1 × 3
   cost_complexity tree_depth .config         
             &lt;dbl&gt;      &lt;int&gt; &lt;chr&gt;           
@@ -234,6 +253,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="random-forest" class="level2">
 <h2 class="anchored" data-anchor-id="random-forest">Random Forest</h2>
+<div class="callout callout-style-simple callout-note no-icon">
+<div class="callout-body d-flex">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-body-container">
+<p>Random forest models are a little more complicated, but build off of the idea of classification trees from earlier. A random forest model will create many trees based off different randomly assigned pieces of the data (each tree will consider some of the predictors, but not all). When predicting, each tree comes up with a prediction, and the most common prediction is then sent. These models are more difficult to visualize and interpret because of their design, but often outperform any single tree. Single trees can be over-influenced by small changes in the data, but by using a “forest” of trees, this effect can be minimized.</p>
+</div>
+</div>
+</div>
 <p>Creating the recipe, model, and workflow, then running them.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>rand_forest_mod <span class="ot">&lt;-</span> <span class="fu">rand_forest</span>(<span class="at">mtry =</span> <span class="fu">tune</span>(),</span>
@@ -249,191 +278,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>rand_forest_fits <span class="ot">&lt;-</span> rand_forest_wkf <span class="sc">|&gt;</span> </span>
 <span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tune_grid</span>(<span class="at">resamples =</span> play_CV_folds,</span>
 <span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>            <span class="at">grid =</span> <span class="dv">5</span>,</span>
-<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>            <span class="at">control =</span> <span class="fu">control_grid</span>(<span class="at">verbose =</span> <span class="cn">TRUE</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Creating pre-processing data to finalize 1 unknown parameter: "mtry"</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold1: preprocessor 1/1</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold1: preprocessor 1/1 (prediction data)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold1: preprocessor 1/1, model 1/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold1: preprocessor 1/1, model 1/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold1: preprocessor 1/1, model 2/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold1: preprocessor 1/1, model 2/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold1: preprocessor 1/1, model 3/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold1: preprocessor 1/1, model 3/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold1: preprocessor 1/1, model 4/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold1: preprocessor 1/1, model 4/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold1: preprocessor 1/1, model 5/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold1: preprocessor 1/1, model 5/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold2: preprocessor 1/1</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold2: preprocessor 1/1 (prediction data)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold2: preprocessor 1/1, model 1/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold2: preprocessor 1/1, model 1/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold2: preprocessor 1/1, model 2/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold2: preprocessor 1/1, model 2/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold2: preprocessor 1/1, model 3/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold2: preprocessor 1/1, model 3/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold2: preprocessor 1/1, model 4/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold2: preprocessor 1/1, model 4/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold2: preprocessor 1/1, model 5/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold2: preprocessor 1/1, model 5/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold3: preprocessor 1/1</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold3: preprocessor 1/1 (prediction data)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold3: preprocessor 1/1, model 1/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold3: preprocessor 1/1, model 1/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold3: preprocessor 1/1, model 2/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold3: preprocessor 1/1, model 2/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold3: preprocessor 1/1, model 3/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold3: preprocessor 1/1, model 3/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold3: preprocessor 1/1, model 4/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold3: preprocessor 1/1, model 4/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold3: preprocessor 1/1, model 5/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold3: preprocessor 1/1, model 5/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold4: preprocessor 1/1</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold4: preprocessor 1/1 (prediction data)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold4: preprocessor 1/1, model 1/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold4: preprocessor 1/1, model 1/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold4: preprocessor 1/1, model 2/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold4: preprocessor 1/1, model 2/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold4: preprocessor 1/1, model 3/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold4: preprocessor 1/1, model 3/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold4: preprocessor 1/1, model 4/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold4: preprocessor 1/1, model 4/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold4: preprocessor 1/1, model 5/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold4: preprocessor 1/1, model 5/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold5: preprocessor 1/1</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold5: preprocessor 1/1 (prediction data)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold5: preprocessor 1/1, model 1/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold5: preprocessor 1/1, model 1/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold5: preprocessor 1/1, model 2/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold5: preprocessor 1/1, model 2/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold5: preprocessor 1/1, model 3/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold5: preprocessor 1/1, model 3/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold5: preprocessor 1/1, model 4/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold5: preprocessor 1/1, model 4/5 (predictions)</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold5: preprocessor 1/1, model 5/5</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>i Fold5: preprocessor 1/1, model 5/5 (predictions)</code></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb70"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a><span class="fu">collect_metrics</span>(rand_forest_fits)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>            <span class="at">control =</span> <span class="fu">control_grid</span>(<span class="at">verbose =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="fu">collect_metrics</span>(rand_forest_fits)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 15 × 7
     mtry .metric     .estimator  mean     n   std_err .config        
@@ -456,18 +303,53 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb72"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb72-1"><a href="#cb72-1" aria-hidden="true" tabindex="-1"></a>rand_tree_best <span class="ot">&lt;-</span> <span class="fu">select_best</span>(rand_forest_fits, <span class="at">metric =</span> <span class="st">"brier_class"</span>)</span>
-<span id="cb72-2"><a href="#cb72-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"=== Best Random Forest Parameter ===</span><span class="sc">\n</span><span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>rand_forest_best <span class="ot">&lt;-</span> <span class="fu">select_best</span>(rand_forest_fits, <span class="at">metric =</span> <span class="st">"brier_class"</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>forest_best_params <span class="ot">&lt;-</span> <span class="fu">select_by_one_std_err</span>(rand_forest_fits, <span class="at">metric =</span> <span class="st">"brier_class"</span>, <span class="st">"roc_auc"</span>)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>rand_forest_final_wkf <span class="ot">&lt;-</span> rand_forest_wkf <span class="sc">|&gt;</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">finalize_workflow</span>(forest_best_params)</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"=== Best Random Forest ===</span><span class="sc">\n</span><span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>=== Best Random Forest Parameter ===</code></pre>
+<pre><code>=== Best Random Forest ===</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb74"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb74-1"><a href="#cb74-1" aria-hidden="true" tabindex="-1"></a>rand_tree_best</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>rand_forest_best</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 1 × 2
    mtry .config        
   &lt;int&gt; &lt;chr&gt;          
 1     3 pre0_mod3_post0</code></pre>
 </div>
+</div>
+<p>I now have my best models from each group chosen! Time to compare and select a single model to use.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>class_tree_final <span class="ot">&lt;-</span> class_tree_final_wkf <span class="sc">|&gt;</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">last_fit</span>(plays_split)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>rand_forest_final <span class="ot">&lt;-</span> rand_forest_final_wkf <span class="sc">|&gt;</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">last_fit</span>(plays_split)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_rows</span>(</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">collect_metrics</span>(class_tree_final)  <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">"tree"</span>),</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">collect_metrics</span>(rand_forest_final) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">"random forest"</span>)</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(model, .metric, .estimate) <span class="sc">|&gt;</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> model, <span class="at">values_from =</span> .estimate)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 3 × 3
+  .metric      tree `random forest`
+  &lt;chr&gt;       &lt;dbl&gt;           &lt;dbl&gt;
+1 accuracy    0.735           0.735
+2 roc_auc     0.707           0.715
+3 brier_class 0.180           0.179</code></pre>
+</div>
+</div>
+<p>These models are very similar in result! I think in the end I am going to choose the classification tree - Its metrics are worse by a tiny margin, but it’s much lower complexity and cost, as well as its simpler interpretability are why I’m choosing it.</p>
+<p>Time to fit it to the entire dataset.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>class_tree_full <span class="ot">&lt;-</span> class_tree_final_wkf <span class="sc">|&gt;</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fit</span>(<span class="at">data =</span> plays)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 
 

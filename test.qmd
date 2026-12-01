@@ -4,11 +4,13 @@ format: html
 author: Cameron Mullaney
 date: 12/4/2026
 ---
+
 ## Intro
-Hello! This project uses data from "NFL Play by Play 2009-2016" dataset on Kaggle (https://www.kaggle.com/datasets/maxhorowitz/nflplaybyplay2009to2016/data), created by a group of Carnegie Mellon University researchers by scraping the NFL's official API - It includes far more data than I explore here.
-*The actual dataset features data from 2009-2018, despite its name.*
+
+Hello! This project uses data from "NFL Play by Play 2009-2016" dataset on Kaggle (https://www.kaggle.com/datasets/maxhorowitz/nflplaybyplay2009to2016/data), created by a group of Carnegie Mellon University researchers by scraping the NFL's official API - It includes far more data than I explore here. *The actual dataset features data from 2009-2018, despite its name.*
 
 ## Data prep
+
 ```{r}
 #| warning: false
 library(tidyverse)
@@ -16,12 +18,14 @@ library(tidymodels)
 library(RKaggle)
 library(patchwork)
 library(tree)
+library(rpart.plot)
 ```
 
 Here I am pulling the data from Kaggle using the `get_dataset()` function from `RKaggle`, and keeping only the 2009-2018 dataset.
 
 ```{r}
 #| warning: false
+#| results: hold
 df <- RKaggle::get_dataset("maxhorowitz/nflplaybyplay2009to2016")
 all_plays <- df[[3]]
 remove(df)
@@ -45,7 +49,16 @@ plays <- all_plays |>
 
 ## Classification Tree
 
+::: {.callout-note appearance="minimal" icon="false"}
+Classification trees are used for modeling with categorical outcomes. This is perfect for this project, where I have a binary "first down" or "not first down" outcome. These models excel in their simple interpretation. This model will take in our 6 predictors, and create a sequence of 'rules' that will do the decision making and prediction, in an inverted "tree" diagram. These "trees" are comprised of "leaves", or individual decision nodes. I tend to imagine these models as a sorting track, where if you are, for example, six yards away, you would go down one path, and if you were one yard away, you would go down another.
+
+This is a visual representation of a classification tree for this project. Data would "enter" the model from the top, and based on a data point's characteristics it would be sorted to its proper final prediction.
+
+![](Tree_diagram.png){width="700"}
+:::
+
 Okay! Time to start the modeling process. First, splitting the data, and creating the folds
+
 ```{r}
 set.seed(17)
 plays_split <- rsample::initial_split(plays, prop = 0.7, strata = first_down)
@@ -55,8 +68,7 @@ plays_testing <- testing(plays_split)
 play_CV_folds <- vfold_cv(plays_training, 5, strata = play_type)
 ```
 
-Recipe time! 
-Creating the recipe, model, and workflow, then running them.
+Recipe time! Creating the recipe, model, and workflow, then running them.
 
 ```{r}
 #| label: Class_tree
@@ -81,11 +93,21 @@ class_tree_fits <- class_tree_wkf |>
 ```{r}
 #| results: hold
 class_tree_best <- select_best(class_tree_fits, metric = "brier_class")
-cat("=== Best Classification Tree Parameters ===\n")
+
+best_params <- select_by_one_std_err(class_tree_fits, metric = "brier_class", tree_depth)
+
+class_tree_final_wkf <- class_tree_wkf |>
+  finalize_workflow(best_params)
+
+cat("=== Best Classification Tree ===\n")
 class_tree_best
 ```
 
 ## Random Forest
+
+::: {.callout-note appearance="minimal" icon="false"}
+Random forest models are a little more complicated, but build off of the idea of classification trees from earlier. A random forest model will create many trees based off different randomly assigned pieces of the data (each tree will consider some of the predictors, but not all). When predicting, each tree comes up with a prediction, and the most common prediction is then sent. These models are more difficult to visualize and interpret because of their design, but often outperform any single tree. Single trees can be over-influenced by small changes in the data, but by using a "forest" of trees, this effect can be minimized.
+:::
 
 Creating the recipe, model, and workflow, then running them.
 
@@ -112,8 +134,40 @@ collect_metrics(rand_forest_fits)
 ```
 
 ```{r}
-rand_tree_best <- select_best(rand_forest_fits, metric = "brier_class")
-cat("=== Best Random Forest Parameter ===\n")
-rand_tree_best
+rand_forest_best <- select_best(rand_forest_fits, metric = "brier_class")
+
+forest_best_params <- select_by_one_std_err(rand_forest_fits, metric = "brier_class", "roc_auc")
+
+rand_forest_final_wkf <- rand_forest_wkf |>
+  finalize_workflow(forest_best_params)
+
+cat("=== Best Random Forest ===\n")
+rand_forest_best
 ```
+
 I now have my best models from each group chosen! Time to compare and select a single model to use.
+
+```{r}
+class_tree_final <- class_tree_final_wkf |>
+  last_fit(plays_split)
+
+rand_forest_final <- rand_forest_final_wkf |>
+  last_fit(plays_split)
+
+bind_rows(
+  collect_metrics(class_tree_final)  |> mutate(model = "tree"),
+  collect_metrics(rand_forest_final) |> mutate(model = "random forest")
+) |>
+  select(model, .metric, .estimate) |>
+  pivot_wider(names_from = model, values_from = .estimate)
+
+```
+
+These models are very similar in result! I think in the end I am going to choose the classification tree - Its metrics are worse by a tiny margin, but it's much lower complexity and cost, as well as its simpler interpretability are why I'm choosing it.
+
+Time to fit it to the entire dataset.
+
+```{r}
+class_tree_full <- class_tree_final_wkf |>
+  fit(data = plays)
+```
