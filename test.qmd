@@ -1,6 +1,113 @@
 ---
-title: "test!"
+title: "Modeling!"
 format: html
+author: Cameron Mullaney
+date: 12/4/2026
 ---
+## Intro
+Hello! This project uses data from "NFL Play by Play 2009-2016" dataset on Kaggle (https://www.kaggle.com/datasets/maxhorowitz/nflplaybyplay2009to2016/data), created by a group of Carnegie Mellon University researchers by scraping the NFL's official API - It includes far more data than I explore here.
+*The actual dataset features data from 2009-2018, despite its name.*
 
-Yeah i'm testing the deployment
+## Data prep
+```{r}
+#| warning: false
+library(tidyverse)
+library(tidymodels)
+library(RKaggle)
+library(patchwork)
+library(tree)
+```
+
+Here I am pulling the data from Kaggle using the `get_dataset()` function from `RKaggle`, and keeping only the 2009-2018 dataset.
+
+```{r}
+#| warning: false
+df <- RKaggle::get_dataset("maxhorowitz/nflplaybyplay2009to2016")
+all_plays <- df[[3]]
+remove(df)
+```
+
+Now, I will filter the data to only the plays I want for the model: passing and running plays. I'll also select our columns of interest, rather than all **256** columns. I'm also going to drop the 300 plays in overtime for simplicity (these are listed with a `qtr` value of 5.)
+
+```{r}
+plays <- all_plays |>
+  filter(qtr < 5, play_type %in% c("pass", "run"))|>
+  mutate(first_down = factor(
+    if_else(first_down_rush == 1 | first_down_pass == 1 | 
+            rush_touchdown == 1 | pass_touchdown == 1, 1, 0),
+    levels = c(1,0)
+    )
+  )|>
+  select(play_id, qtr, down, ydstogo, play_type, shotgun, first_down)|>
+  drop_na()|>
+  mutate(across(c(qtr, down, play_type, shotgun, first_down), as.factor))
+```
+
+## Classification Tree
+
+Okay! Time to start the modeling process. First, splitting the data, and creating the folds
+```{r}
+set.seed(17)
+plays_split <- rsample::initial_split(plays, prop = 0.7, strata = first_down)
+plays_training <- training(plays_split)
+plays_testing <- testing(plays_split)
+
+play_CV_folds <- vfold_cv(plays_training, 5, strata = play_type)
+```
+
+Recipe time! 
+Creating the recipe, model, and workflow, then running them.
+
+```{r}
+class_tree_rec <- recipe(first_down ~ ., data = plays_training)|>
+  update_role(play_id, new_role = "ID")
+
+class_tree_mod <- decision_tree(tree_depth = tune(),
+                          min_n = 20,
+                          cost_complexity = tune())|>
+  set_engine("rpart")|>
+  set_mode("classification")
+
+class_tree_wkf <- workflow() |>
+  add_recipe(class_tree_rec)|>
+  add_model(class_tree_mod)
+
+class_tree_fits <- class_tree_wkf |> 
+  tune_grid(resamples = play_CV_folds,
+            grid = 20)
+```
+
+```{r}
+#| results: hold
+class_tree_best <- select_best(class_tree_fits, metric = "brier_class")
+cat("=== Best Classification Tree Parameters ===\n")
+class_tree_best
+```
+
+## Random Forest
+
+Creating the recipe, model, and workflow, then running them.
+
+```{r}
+rand_forest_mod <- rand_forest(mtry = tune(),
+                               trees = 150,
+                               min_n = 50)|>
+  set_engine("ranger")|>
+  set_mode("classification")
+
+rand_forest_wkf <- workflow() |>
+  add_recipe(class_tree_rec)|>
+  add_model(rand_forest_mod)
+
+rand_forest_fits <- rand_forest_wkf |> 
+  tune_grid(resamples = play_CV_folds,
+            metrics = brier_class,
+            grid = 5,
+            control = control_grid(verbose = TRUE))
+
+collect_metrics(rand_forest_fits)
+```
+
+```{r}
+rand_tree_best <- select_best(rand_forest_fits, metric = "brier_class")
+```
