@@ -59,6 +59,7 @@ Recipe time!
 Creating the recipe, model, and workflow, then running them.
 
 ```{r}
+#| label: Class_tree
 class_tree_rec <- recipe(first_down ~ ., data = plays_training)|>
   update_role(play_id, new_role = "ID")
 
@@ -89,6 +90,9 @@ class_tree_best
 Creating the recipe, model, and workflow, then running them.
 
 ```{r}
+#| label: Rand_forest
+#| warning: false
+#| results: hold
 rand_forest_mod <- rand_forest(mtry = tune(),
                                trees = 150,
                                min_n = 50)|>
@@ -101,7 +105,6 @@ rand_forest_wkf <- workflow() |>
 
 rand_forest_fits <- rand_forest_wkf |> 
   tune_grid(resamples = play_CV_folds,
-            metrics = brier_class,
             grid = 5,
             control = control_grid(verbose = TRUE))
 
@@ -110,4 +113,7 @@ collect_metrics(rand_forest_fits)
 
 ```{r}
 rand_tree_best <- select_best(rand_forest_fits, metric = "brier_class")
+cat("=== Best Random Forest Parameter ===\n")
+rand_tree_best
 ```
+I now have my best models from each group chosen! Time to compare and select a single model to use.
