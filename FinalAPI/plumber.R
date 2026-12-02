@@ -5,7 +5,7 @@ library(tree)
 library(RKaggle)
 
 #* @apiTitle ST558 Final API
-#* @apiDescription yep that's what it is
+#* @apiDescription Welcome! This is my API for my final project in ST 558. This allows you to specify certain parameters about an NFL play, and based on a model of plays from 2009-2018, it will provide the likelihood of achieving a first down on that play!
 
 df <- RKaggle::get_dataset("maxhorowitz/nflplaybyplay2009to2016")
 all_plays <- df[[3]]
@@ -49,29 +49,11 @@ model <- workflow() |>
 
 #* Predict the probability of a first down on a play
 #*
-#* === Example 1 === http://127.0.0.1:12709/predict?qtr=1&down=3&ydstogo=5&play_type=run&shotgun=0 <br>
-#*  Quarter: 1 <br>
-#*  Down: 3 <br>
-#*  Yards to go: 5 <br>
-#*  Play type: run <br>
-#*  Shotgun: 0 <br>
-#*  Outcome: 32.5% chance of first down <br>
+#* === Example 1 === http://127.0.0.1:8000/predict?qtr=1&down=3&ydstogo=5&play_type=run&shotgun=0 <br>
 #*  
-#* === Example 2 === http://127.0.0.1:12709/predict?qtr=4&down=4&ydstogo=1&play_type=run&shotgun=0 <br>
-#*  Quarter: 4 <br>
-#*  Down: 4 <br>
-#*  Yards to go: 1 <br>
-#*  Play type: run <br>
-#*  Shotgun: 0 <br>
-#*  Outcome: 71.3% chance of first down <br>
+#* === Example 2 === http://127.0.0.1:8000/predict?qtr=4&down=4&ydstogo=1&play_type=run&shotgun=0 <br>
 #*  
-#* === Example 3 === http://127.0.0.1:12709/predict?qtr=2&down=3&ydstogo=9&play_type=pass&shotgun=1 <br>
-#*  Quarter: 2 <br>
-#*  Down: 3 <br>
-#*  Yards to go: 9 <br>
-#*  Play type: pass <br>
-#*  Shotgun: 1 <br>
-#*  Outcome: 28.6% chance of first down <br>
+#* === Example 3 === http://127.0.0.1:8000/predict?qtr=2&down=3&ydstogo=9&play_type=pass&shotgun=1 <br>
 #*  
 #* @param qtr:int Quarter (1-4)
 #* @param down:int Down (1-4)

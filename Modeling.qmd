@@ -19,6 +19,7 @@ library(tidyverse)
 library(tidymodels)
 library(RKaggle)
 library(patchwork)
+library(ranger)
 library(tree)
 library(rpart.plot)
 ```
@@ -37,6 +38,8 @@ Now, I will filter the data to only the plays I want for the model: passing and 
 
 In addition, when the next first down would be a touchdown (i.e. \<10 yards from the endzone), touchdowns here are not coded as first downs, so I have to combine passing and rushing first downs and touchdowns here.
 
+After pre-processing my data, I will create my training and test splits, as well as my folds.
+
 ```{r}
 plays <- all_plays |>
   filter(qtr < 5, play_type %in% c("pass", "run"))|>
@@ -49,6 +52,13 @@ plays <- all_plays |>
   select(play_id, qtr, down, ydstogo, play_type, shotgun, first_down)|>
   drop_na()|>
   mutate(across(c(qtr, down, play_type, shotgun, first_down), as.factor))
+
+set.seed(17)
+plays_split <- rsample::initial_split(plays, prop = 0.7, strata = first_down)
+plays_training <- training(plays_split)
+plays_testing <- testing(plays_split)
+
+play_CV_folds <- vfold_cv(plays_training, 5, strata = play_type)
 ```
 
 ## Classification Tree
@@ -61,18 +71,7 @@ This is a visual representation of a classification tree for this project. Data 
 ![](Tree_diagram.png){width="700"}
 :::
 
-Okay! Time to start the modeling process. First, splitting the data, and creating the folds
-
-```{r}
-set.seed(17)
-plays_split <- rsample::initial_split(plays, prop = 0.7, strata = first_down)
-plays_training <- training(plays_split)
-plays_testing <- testing(plays_split)
-
-play_CV_folds <- vfold_cv(plays_training, 5, strata = play_type)
-```
-
-Recipe time! Creating the recipe, model, and workflow, then running them.
+Okay! Time to start the modeling process with our recipe! Here I am creating and running the recipe, model, and workflow.
 
 ```{r}
 #| label: Class_tree
@@ -93,6 +92,8 @@ class_tree_fits <- class_tree_wkf |>
   tune_grid(resamples = play_CV_folds,
             grid = 20)
 ```
+
+For evaluating my models, I will be using Brier score. I've chosen this metric because it has a greater focus on the probabilities associated with each outcome, rather than just pure accuracy. Unlike accuracy and ROC AUC, better Brier scores are lower, rather than higher, because the metric represents the mean squared difference between predicted probabilities and true true values, and a smaller difference (better model) will have a lower score.
 
 ```{r}
 #| results: hold
@@ -170,16 +171,9 @@ bind_rows(
 
 These models are very similar in result! I think in the end I am going to choose the classification tree - Its metrics are worse by a tiny margin, but its much lower complexity and cost, as well as its greater interpretability are why I'm choosing it.
 
-Time to fit it to the entire data set.
+Time to fit it to the entire data set. I'll do this again in the plumber.R file for the API!
 
 ```{r}
 class_tree_full <- class_tree_final_wkf |>
   fit(data = plays)
-
-saveRDS(class_tree_full, "class_tree_full.rds")
-
-saveRDS(
-  lapply(plays[c("qtr", "down", "play_type", "shotgun")], levels),
-  "factor_levels.rds"
-)
 ```
