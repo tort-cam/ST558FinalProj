@@ -49,7 +49,7 @@ model <- workflow() |>
 
 #* Predict the probability of a first down on a play
 #*
-#* === Example 1 === <br>
+#* === Example 1 === http://127.0.0.1:12709/predict?qtr=1&down=3&ydstogo=5&play_type=run&shotgun=0 <br>
 #*  Quarter: 1 <br>
 #*  Down: 3 <br>
 #*  Yards to go: 5 <br>
@@ -57,7 +57,7 @@ model <- workflow() |>
 #*  Shotgun: 0 <br>
 #*  Outcome: 32.5% chance of first down <br>
 #*  
-#* === Example 2 === <br>
+#* === Example 2 === http://127.0.0.1:12709/predict?qtr=4&down=4&ydstogo=1&play_type=run&shotgun=0 <br>
 #*  Quarter: 4 <br>
 #*  Down: 4 <br>
 #*  Yards to go: 1 <br>
@@ -65,7 +65,7 @@ model <- workflow() |>
 #*  Shotgun: 0 <br>
 #*  Outcome: 71.3% chance of first down <br>
 #*  
-#* === Example 3 === <br>
+#* === Example 3 === http://127.0.0.1:12709/predict?qtr=2&down=3&ydstogo=9&play_type=pass&shotgun=1 <br>
 #*  Quarter: 2 <br>
 #*  Down: 3 <br>
 #*  Yards to go: 9 <br>
